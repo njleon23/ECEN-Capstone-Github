@@ -990,17 +990,19 @@ export default function App() {
                               </div>
                           </div>
 
-                          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-                            <div className="flex gap-2">
+                          <div className="flex flex-col gap-3 border-t border-slate-200 pt-4">
+                            {/* Top row: actions on the briefing itself. */}
+                            <div className="flex flex-wrap gap-2">
                               <Button variant="outline" onClick={() => window.print()}><Printer className="mr-2 size-4" /> Print</Button>
                               <Button variant="outline" onClick={downloadBriefing}><Download className="mr-2 size-4" /> Export</Button>
-                            </div>
-                            
-                            <div className="flex flex-wrap gap-2">
                               {/* Runs the analysis again for this item, producing a new briefing revision. */}
                               <Button variant="outline" disabled={analyzing || savingReview} onClick={runAnalysisForSelected}>
                                 {analyzing ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Sparkles className="mr-2 size-4" />} Request regeneration
                               </Button>
+                            </div>
+
+                            {/* Bottom row: the review decision. */}
+                            <div className="flex flex-wrap gap-2">
                               <Button
                                 variant="outline"
                                 className="border-rose-200 bg-white text-rose-700 hover:bg-rose-50"
