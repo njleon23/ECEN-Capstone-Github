@@ -20,13 +20,16 @@ const when = (iso: string) => {
 const REVIEW_LABEL: Record<ReviewRecord["status"], string> = {
   approved: "Approved",
   rejected: "Rejected / flagged",
-  in_review: "In review",
+  in_review: "Feedback",
   draft: "Draft",
 }
 
-export function ReviewHistory({ reviews }: { reviews: ReviewRecord[] }) {
-  if (reviews.length === 0) return <p className="mt-3 text-xs text-slate-500">No reviews saved for this briefing yet.</p>
+export function ReviewHistory({ reviews, revision }: { reviews: ReviewRecord[]; revision?: number }) {
+  const heading = revision != null && <p className="mt-4 text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Review history · briefing revision {revision}</p>
+  if (reviews.length === 0) return <>{heading}<p className="mt-3 text-xs text-slate-500">No reviews saved for this briefing yet.</p></>
   return (
+    <>
+    {heading}
     <ul className="mt-4 space-y-2" aria-label="Review history">
       {[...reviews].reverse().map((review) => (
         <li key={review.id} className="rounded-lg border border-slate-200 bg-white p-3 text-sm">
@@ -41,6 +44,7 @@ export function ReviewHistory({ reviews }: { reviews: ReviewRecord[] }) {
         </li>
       ))}
     </ul>
+    </>
   )
 }
 

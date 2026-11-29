@@ -13,7 +13,7 @@
 //   BriefingParts.tsx  -> Key facts / Concerns / Likely questions / Talking points lists
 //   EvaluationView.tsx -> the Evaluation page
 //   FollowUpBox.tsx    -> "Ask a follow-up question"
-//   ReviewPanels.tsx   -> review history, factor adjuster, attach-source picker (Quan's Package 2)
+//   ReviewPanels.tsx   -> review history, factor adjuster, attach-source picker
 
 // ---- Imports ------------------------------------------------------------------------------------
 
@@ -76,10 +76,10 @@ import { ClaimList, QuestionList } from "./BriefingParts"
 import { EvaluationView } from "./EvaluationView"
 import { AgendaItem, SourceRecord } from "./api"
 import {
-  analyzeItem, attachSource, categoryLabel, detachSource, listAdjustments, listAttachedSourceIds, restoreSavedItem,
-  saveAdjustment, saveBriefingReview, scoreLabel, setSourceApproval, withAnalysisDefaults, writerLabel,
+  analyzeItem, attachSource, categoryLabel, detachSource, FEEDBACK_TAGS, listAdjustments, listAttachedSourceIds, restoreSavedItem,
+  saveAdjustment, saveBriefingFeedback, saveBriefingReview, scoreLabel, setSourceApproval, withAnalysisDefaults, writerLabel,
 } from "./analysisApi"
-import type { AdjustmentRecord, ReviewRecord } from "./analysisApi"
+import type { AdjustmentRecord, FeedbackTag, ReviewRecord } from "./analysisApi"
 import { FollowUpBox } from "./FollowUpBox"
 import { appendFor, commentKey, factorControlKey, removeKey, setFor } from "./itemScoped"
 import type { ByItem } from "./itemScoped"
@@ -208,6 +208,7 @@ export default function App() {
   const [reviewsByItem, setReviewsByItem] = useState<ByItem<ReviewRecord[]>>({})
   const [adjustmentsByItem, setAdjustmentsByItem] = useState<ByItem<AdjustmentRecord[]>>({})
   const [savingReviewFor, setSavingReviewFor] = useState<string[]>([])
+  const [feedbackTag, setFeedbackTag] = useState<FeedbackTag>("incorrect")   // tag chosen for "Submit feedback"
   // What the user has typed or chosen in the Upload agenda / Add source dialogs.
   const [agendaFile, setAgendaFile] = useState<File | null>(null)
   const [sourceFile, setSourceFile] = useState<File | null>(null)
@@ -339,8 +340,6 @@ export default function App() {
   const selected = items.find((item) => item.id === selectedId) ?? items[0]
   const selectedSources = sources.filter((source) => selected?.sourceIds?.includes(source.id))
   const unattachedSources = sources.filter((source) => !selected?.sourceIds?.includes(source.id))
-  // "Real" items come from the backend; ids starting with "mock" are local demo data that can't be saved.
-  const isReal = Boolean(selected) && !String(selected.id).startsWith("mock")
   // Review history, adjustment history and the unsaved reviewer comment for the open item.
   const reviews =(selected && reviewsByItem[selected.id]) || []
   const adjustments = (selected && adjustmentsByItem[selected.id]) || []
@@ -351,7 +350,7 @@ export default function App() {
 
   // When an item is opened, load what is saved for it: attached sources, review history and adjustments.
   useEffect(() => {
-    if (!selectedId || selectedId.startsWith("mock")) return
+    if (!selectedId) return
     let cancelled = false
     ;(async () => {
       const [ids, adjustmentList, saved] = await Promise.all([
@@ -494,6 +493,29 @@ export default function App() {
     }
   }
 
+  // "Submit feedback": saves the chosen tag (incorrect / unsupported / incomplete / unhelpful) and the reviewer
+  // comment to the review history. Unlike Approve / Reject, it does not change the review status.
+  const submitFeedback = async () => {
+    if (!checkAuth()) return
+    if (!selected?.briefingId) {
+      toast.error("Analyze this item first, so there is a briefing to give feedback on.")
+      return
+    }
+    const itemId = selected.id
+    const key = commentKey(itemId, selected.briefingId)
+    setSavingReviewFor((current) => [...current, itemId])
+    try {
+      const saved = await saveBriefingFeedback(selected.briefingId, feedbackTag, reviewComment.trim(), token)
+      setReviewsByItem((current) => appendFor(current, itemId, saved))
+      setReviewDrafts((current) => removeKey(current, key))
+      toast.success(`Feedback saved: ${feedbackTag}.`)
+    } catch (err) {
+      handleProtectedActionError(err, "The feedback could not be saved.")
+    } finally {
+      setSavingReviewFor((current) => current.filter((id) => id !== itemId))
+    }
+  }
+
   // Priority factors tab: saves a reviewer's change to one factor (a reason is required), then reloads
   // the item's score and adjustment history from the backend.
   const submitAdjustment = async (itemId: string, factorKey: string, newRawValue: number, reason: string) => {
@@ -563,15 +585,11 @@ export default function App() {
       const savedSource = await addSourceRecord(newSource, token)
       setSources((current) => [savedSource, ...current])
       if (selected) {
-        if (isReal) {
-          try {
-            await attachSource(selected.id, savedSource.id, token)
-            updateSelected({ sourceIds: [...(selected.sourceIds ?? []), savedSource.id] })
-          } catch {
-            toast.error("The source was saved but could not be attached to this item. Attach it from the Evidence tab.")
-          }
-        } else {
+        try {
+          await attachSource(selected.id, savedSource.id, token)
           updateSelected({ sourceIds: [...(selected.sourceIds ?? []), savedSource.id] })
+        } catch {
+          toast.error("The source was saved but could not be attached to this item. Attach it from the Evidence tab.")
         }
       }
       setSourceOpen(false)
@@ -589,14 +607,26 @@ export default function App() {
   }
 
   // "Export" button: downloads the open item's briefing, priority and sources as a .json file.
+  // The top-level fields are the ones FSR REV-006 asks for; the full item is kept under agendaItem.
   const downloadBriefing = () => {
     if (!selected) return
     const payload = {
       meeting: [meetingTitle, meetingDate].filter(Boolean).join(" — "),
-      agendaItem: selected,
+      agendaVersion: {
+        agendaId: selected.agendaId ?? null,
+        agendaVersionId: selected.agendaVersionId ?? null,
+        briefingRevision: selected.briefingRevision ?? null,
+        configurationVersion: selected.configurationVersion ?? null,
+      },
+      analysisTime: selected.analyzedAt ?? null,
+      reviewStatus: selected.reviewStatus,
       preparationPriority: { score: selected.score, category: selected.category },
-      sources: selectedSources,
-      generatedAt: new Date().toISOString(),
+      priorityExplanation: (selected.priority?.factors ?? []).map((f: any) => ({
+        factor: f.label, points: f.points, maxPoints: f.maxPoints, explanation: f.explanation,
+      })),
+      sources: selectedSources.map((s) => ({ id: s.id, title: s.title, type: s.type, date: s.date, url: s.url })),
+      agendaItem: selected,
+      exportedAt: new Date().toISOString(),
       disclaimer: "Prototype output. Human verification is required before use.",
     }
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" })
@@ -923,22 +953,41 @@ export default function App() {
 
                         {/* "Ask a follow-up question" (FollowUpBox.tsx). key={selected.id} gives each item a fresh box,
                             so one item's questions never show under another. */}
-                        {!String(selected.id).startsWith("mock") && <div className="mt-6"><FollowUpBox key={selected.id} itemId={selected.id} token={token} onApiError={handleProtectedActionError} /></div>}
+                        <div className="mt-6"><FollowUpBox key={selected.id} itemId={selected.id} token={token} onApiError={handleProtectedActionError} /></div>
 
                         {/* Staff Review & Sign-off: reviewer comment, Print/Export, Reject/Approve, and the review history. */}
                         <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-5 print:hidden">
                           <h3 className="mb-4 text-sm font-semibold text-slate-900">Staff Review & Sign-off</h3>
                           
                           <div className="mb-5">
-                            <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
+                            <label htmlFor="reviewer-comments" className="mb-2 block text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
                               Reviewer Comments
                             </label>
                             <Textarea
+                              id="reviewer-comments"
                               value={reviewComment}
                               onChange={(event) => setReviewDrafts((current) => ({ ...current, [reviewKey]: event.target.value }))}
                               placeholder="Add internal notes, concerns, or requested edits here..."
                               className="min-h-20 resize-y border-slate-200 bg-white text-sm"
                             />
+                            {/* Tagged feedback (FSR REV-007): saved to the review history with the comment above,
+                                without approving or rejecting the briefing. */}
+                            <div className="mt-3 flex flex-wrap items-center gap-2">
+                                <label htmlFor="feedback-tag" className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
+                                  Feedback
+                                </label>
+                                <select
+                                  id="feedback-tag"
+                                  value={feedbackTag}
+                                  onChange={(event) => setFeedbackTag(event.target.value as FeedbackTag)}
+                                  className="h-8 rounded-md border border-slate-200 bg-white px-2 text-sm"
+                                >
+                                  {FEEDBACK_TAGS.map((tag) => <option key={tag} value={tag}>{tag[0].toUpperCase() + tag.slice(1)}</option>)}
+                                </select>
+                                <Button size="sm" variant="outline" disabled={savingReview} onClick={submitFeedback}>
+                                  Submit feedback
+                                </Button>
+                              </div>
                           </div>
 
                           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
@@ -947,39 +996,29 @@ export default function App() {
                               <Button variant="outline" onClick={downloadBriefing}><Download className="mr-2 size-4" /> Export</Button>
                             </div>
                             
-                            <div className="flex gap-2">
-                              <Button 
-                                variant="outline" 
+                            <div className="flex flex-wrap gap-2">
+                              {/* Runs the analysis again for this item, producing a new briefing revision. */}
+                              <Button variant="outline" disabled={analyzing || savingReview} onClick={runAnalysisForSelected}>
+                                {analyzing ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Sparkles className="mr-2 size-4" />} Request regeneration
+                              </Button>
+                              <Button
+                                variant="outline"
                                 className="border-rose-200 bg-white text-rose-700 hover:bg-rose-50"
                                 disabled={savingReview}
-                                onClick={() => {
-                                  if (!checkAuth()) return
-                                  if (isReal) submitReview("rejected")
-                                  else {
-                                    updateSelected({ reviewStatus: "Needs review" })
-                                    toast.error("Flagged for further review.")
-                                  }
-                                }}
+                                onClick={() => submitReview("rejected")}
                               >
                                 Reject / Flag
                               </Button>
                               <Button
                                 className="bg-emerald-600 hover:bg-emerald-700 text-white"
                                 disabled={savingReview}
-                                onClick={() => {
-                                  if (!checkAuth()) return
-                                  if (isReal) submitReview("approved")
-                                  else {
-                                    updateSelected({ reviewStatus: "Approved" })
-                                    toast.success("Briefing marked as approved!")
-                                  }
-                                }}
+                                onClick={() => submitReview("approved")}
                               >
                                 <Check className="mr-2 size-4" /> Approve Briefing
                               </Button>
                             </div>
                           </div>
-                          {isReal && <ReviewHistory reviews={reviews} />}
+                          <ReviewHistory reviews={reviews} revision={selected.briefingRevision} />
                         </div>
                       </TabsContent>
 
@@ -990,7 +1029,7 @@ export default function App() {
                           <div>
                             <h3 className="font-semibold">Transparent rubric</h3>
                             <p className="mt-1 text-sm leading-5 text-slate-500">
-                              {isReal ? "A reviewer can change one factor. A reason is required, and the change is saved under your account name." : "Adjust the evidence-based factors."}
+                              A reviewer can change one factor. A reason is required, and the change is saved under your account name.
                             </p>
                           </div>
                           <div className="min-w-44">
@@ -1014,13 +1053,13 @@ export default function App() {
                               <FactorAdjuster
                                 key={factorControlKey(selected.id, selected.jobId, factor.key)}
                                 factor={factor}
-                                canAdjust={isReal && selected.score != null && !selected.procedural}
+                                canAdjust={selected.score != null && !selected.procedural}
                                 onSave={(factorKey, newRawValue, reason) => submitAdjustment(selected.id, factorKey, newRawValue, reason)}
                               />
                             </div>
                           ))}
                         </div>
-                        {isReal && <AdjustmentHistory adjustments={adjustments} labels={factorLabels} />}
+                        <AdjustmentHistory adjustments={adjustments} labels={factorLabels} />
                       </TabsContent>
 
                       {/* ===== TAB 3: EVIDENCE — sources attached to this item, plus a picker to attach more ===== */}
@@ -1034,12 +1073,12 @@ export default function App() {
                         </div>
                         {selectedSources.length > 0 ? (
                           <div className="space-y-3">
-                            {selectedSources.map((source) => <SourceCard key={source.id} source={source} onToggleApproval={toggleApproval} onDetach={isReal ? detachFromSelected : undefined} />)}
+                            {selectedSources.map((source) => <SourceCard key={source.id} source={source} onToggleApproval={toggleApproval} onDetach={detachFromSelected} />)}
                           </div>
                         ) : (
                           <EmptySection>No sources are attached to this item yet. Only approved sources attached to an item are used in its analysis.</EmptySection>
                         )}
-                        {isReal && <AttachPicker available={unattachedSources} onAttach={attachToSelected} />}
+                        <AttachPicker available={unattachedSources} onAttach={attachToSelected} />
                       </TabsContent>
                     </Tabs>
                   </div>
@@ -1134,6 +1173,7 @@ export default function App() {
             <Input
               type="file"
               accept=".pdf,.txt,.md"
+              aria-label="Agenda file"
               onChange={(event) => setAgendaFile(event.target.files?.[0] ?? null)}
               className="bg-white"
             />
@@ -1216,7 +1256,7 @@ function SourceCard({ source, expanded = false, onToggleApproval, onDetach }: { 
         </div>
         {source.url && (
           <Button size="sm" variant="ghost" asChild>
-            <a href={source.url} target="_blank" rel="noreferrer"><ExternalLink className="size-4" /></a>
+            <a href={source.url} target="_blank" rel="noreferrer" aria-label={`Open ${source.title} in a new tab`}><ExternalLink className="size-4" /></a>
           </Button>
         )}
       </div>

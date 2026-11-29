@@ -65,11 +65,15 @@ interface ApiBriefing {
   source_ids: string[]
   warnings: string[]
   model_id: string
+  revision?: number
+  generated_at?: string
+  configuration_version?: string
 }
 
 interface ApiJob {
   job_id: string
   state: "queued" | "running" | "completed" | "degraded" | "failed"
+  completed_at?: string | null
   error: { code: string; message: string } | null
   priority: ApiPriority | null
   briefing: ApiBriefing | null
@@ -149,6 +153,11 @@ export interface AnalysisFields {
   modelId?: string
   jobId?: string
   briefingId?: string
+  /** Which generation of this item's briefing this is (1, 2, 3...). */
+  briefingRevision?: number
+  /** When the analysis finished (the briefing's generation time, else the job's completion time). */
+  analyzedAt?: string | null
+  configurationVersion?: string
   adjustment?: UiAdjustment | null
 }
 
@@ -290,6 +299,7 @@ export function jobToFields(job: ApiJob, keptPreviousBriefing = false): Analysis
     missingInformation: notes,
   }
   fields.jobId = job.job_id
+  fields.analyzedAt = briefing?.generated_at ?? job.completed_at ?? null
   fields.adjustment = priority?.manual_adjustment
     ? { factorKey: priority.manual_adjustment.factor_key, reason: priority.manual_adjustment.reason, reviewer: priority.manual_adjustment.reviewer_id }
     : null
@@ -298,6 +308,8 @@ export function jobToFields(job: ApiJob, keptPreviousBriefing = false): Analysis
     fields.usedSourceIds = briefing.source_ids
     fields.modelId = briefing.model_id
     fields.briefingId = briefing.briefing_id
+    fields.briefingRevision = briefing.revision
+    fields.configurationVersion = briefing.configuration_version
   }
   return fields
 }
@@ -456,9 +468,11 @@ function toReview(r: { review_id: string; status: ReviewRecord["status"]; review
   return { id: r.review_id, status: r.status, reviewer: r.reviewer, comments: r.comments, at: r.reviewed_at }
 }
 
+/** Feedback is saved as an "in_review" record, so only approve/reject decisions decide the status. */
 export function reviewStatusFor(reviews: ReviewRecord[]): "Approved" | "Needs review" | null {
-  const latest = reviews[reviews.length - 1]
-  if (!latest) return null
+  if (reviews.length === 0) return null
+  const latest = [...reviews].reverse().find((r) => r.status === "approved" || r.status === "rejected")
+  if (!latest) return "Needs review"
   return latest.status === "approved" ? "Approved" : "Needs review"
 }
 
@@ -516,6 +530,18 @@ export async function saveBriefingReview(
   })
   if (!response.ok) await failWith(response, "The review could not be saved.")
   return toReview(await response.json())
+}
+
+/** Feedback tags a reviewer can attach to a briefing (FSR REV-007). */
+export const FEEDBACK_TAGS = ["incorrect", "unsupported", "incomplete", "unhelpful"] as const
+export type FeedbackTag = (typeof FEEDBACK_TAGS)[number]
+
+/**
+ * Saves tagged feedback through the review endpoint as an "in_review" record with the comment
+ * "[tag] text". It shows in the review history but does not change the Approved / Needs review status.
+ */
+export function saveBriefingFeedback(briefingId: string, tag: FeedbackTag, comment: string, token: string | null): Promise<ReviewRecord> {
+  return saveBriefingReview(briefingId, "in_review", `[${tag}] ${comment}`.trim(), token)
 }
 
 // ---- reviewer adjustment of a priority factor (FSR ANA-007) -----------------------------------------------------

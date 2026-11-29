@@ -52,6 +52,8 @@ export interface AgendaItem {
   missingInformation: string[]
   /** The meeting this item belongs to, as the backend parsed it from the agenda. */
   agendaId?: string
+  /** Version of the uploaded agenda this item was parsed from (included in the export). */
+  agendaVersionId?: string | null
   meetingTitle?: string | null
   meetingDate?: string | null
 }
@@ -149,6 +151,7 @@ async function requireSuccessfulResponse(
 function mapAgendaItem(item: BackendAgendaItem, agenda?: BackendAgendaResponse): AgendaItem {
   return {
     agendaId: item.agenda_id,
+    agendaVersionId: agenda?.version_id ?? null,
     meetingTitle: agenda?.meeting_title ?? null,
     meetingDate: agenda?.meeting_date ?? null,
     id: item.item_id,
