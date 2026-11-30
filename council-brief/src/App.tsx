@@ -568,8 +568,8 @@ export default function App() {
     }
   }
 
-  // Add source dialog: reads the file's full text, saves the source on the backend, and attaches it to the
-  // open item. New sources start as "Not approved". The analysis searches the whole text; source cards only
+  // Add source dialog: reads the file's full text, saves the source on the backend, and (on the Meeting
+  // workspace only) attaches it to the open item. New sources start as "Not approved". The analysis searches the whole text; source cards only
   // show a short preview (see mapSource in api.ts).
   const addSource = async () => {
     if (!checkAuth()) return;
@@ -593,10 +593,16 @@ export default function App() {
 
       const savedSource = await addSourceRecord(newSource, token)
       setSources((current) => [savedSource, ...current])
-      if (selected) {
+      // Attach the new source to the open item only when the Meeting workspace is showing, so the reviewer can
+      // see which item it goes to. From the Source Library (or Evaluation) it is only added to the library and
+      // can be attached later from an item's Evidence tab.
+      const attachTo = view === "meeting" ? selected : null
+      let attached = false
+      if (attachTo) {
         try {
-          await attachSource(selected.id, savedSource.id, token)
-          updateSelected({ sourceIds: [...(selected.sourceIds ?? []), savedSource.id] })
+          await attachSource(attachTo.id, savedSource.id, token)
+          updateItem(attachTo.id, { sourceIds: [...(attachTo.sourceIds ?? []), savedSource.id] })
+          attached = true
         } catch {
           toast.error("The source was saved but could not be attached to this item. Attach it from the Evidence tab.")
         }
@@ -606,7 +612,11 @@ export default function App() {
       setSourceUrl("")
       setSourceType("other")
       setSourceFile(null)
-      toast.success("Source successfully registered with backend.")
+      toast.success(
+        attached
+          ? `Source added and attached to item ${attachTo!.number}. Approve it before it is used.`
+          : "Source added to the library. Approve it, then attach it from an item's Evidence tab.",
+      )
     } catch (error) {
       console.error(error)
       handleProtectedActionError(error, "The source could not be saved to the backend.")
