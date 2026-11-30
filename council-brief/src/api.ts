@@ -194,6 +194,14 @@ function formatSourceDate(source: BackendSourceResponse): string {
   }).format(new Date(year, month - 1, day))
 }
 
+// How much of a source's text the source cards show. The backend keeps and searches the full text.
+const PREVIEW_LENGTH = 600
+
+function previewOf(text: string): string {
+  const flat = text.replace(/\s+/g, " ").trim()
+  return flat.length > PREVIEW_LENGTH ? `${flat.slice(0, PREVIEW_LENGTH).trimEnd()}…` : flat
+}
+
 function mapSource(source: BackendSourceResponse): SourceRecord {
   return {
     id: source.source_id,
@@ -201,7 +209,8 @@ function mapSource(source: BackendSourceResponse): SourceRecord {
     type: source.source_type,
     date: formatSourceDate(source),
     url: source.source_url ?? "",
-    excerpt: source.text || "No text excerpt was supplied.",
+    // A short preview for the source cards, not the full text.
+    excerpt: previewOf(source.text) || "No text excerpt was supplied.",
     fileName: source.file_name ?? undefined,
     approved: source.approved,
   }
@@ -233,12 +242,22 @@ export async function fetchAgendas(): Promise<AgendaItem[]> {
   )
 }
 
+/** Optional meeting details typed in the Upload agenda dialog. meetingDate is "YYYY-MM-DD". */
+export interface AgendaMeetingInfo {
+  meetingTitle?: string
+  meetingDate?: string
+}
+
 export async function uploadAgendaPdf(
   file: File,
-  token: string | null
+  token: string | null,
+  meeting: AgendaMeetingInfo = {},
 ): Promise<AgendaItem[]> {
   const formData = new FormData()
   formData.append("file", file)
+  // The backend stores these with the agenda; left out when blank, so the agenda is saved without them.
+  if (meeting.meetingTitle?.trim()) formData.append("meeting_title", meeting.meetingTitle.trim())
+  if (meeting.meetingDate) formData.append("meeting_date", meeting.meetingDate)
 
   const headers: HeadersInit = {}
   if (token) headers["Authorization"] = `Bearer ${token}`

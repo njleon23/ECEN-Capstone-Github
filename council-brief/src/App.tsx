@@ -155,7 +155,8 @@ async function extractFileText(file: File) {
         .join(" ")
       pages.push(text)
     }
-    return pages.join("\n")
+    // "\f" (page break) lets the backend cite sources by page, e.g. "page 3, paragraph 2".
+    return pages.join("\f")
   }
   return file.text()
 }
@@ -211,6 +212,8 @@ export default function App() {
   const [feedbackTag, setFeedbackTag] = useState<FeedbackTag>("incorrect")   // tag chosen for "Submit feedback"
   // What the user has typed or chosen in the Upload agenda / Add source dialogs.
   const [agendaFile, setAgendaFile] = useState<File | null>(null)
+  const [agendaMeetingTitle, setAgendaMeetingTitle] = useState("")   // Upload agenda dialog: meeting title
+  const [agendaMeetingDate, setAgendaMeetingDate] = useState("")     // Upload agenda dialog: "YYYY-MM-DD"
   const [sourceFile, setSourceFile] = useState<File | null>(null)
   const [sourceTitle, setSourceTitle] = useState("")
   const [sourceUrl, setSourceUrl] = useState("")
@@ -544,7 +547,7 @@ export default function App() {
     }
     setProcessing(true)
     try {
-      await uploadAgendaPdf(agendaFile, token)
+      await uploadAgendaPdf(agendaFile, token, { meetingTitle: agendaMeetingTitle, meetingDate: agendaMeetingDate })
       const updatedAgendas = await fetchAgendas()
       setItems(await hydrate(updatedAgendas))
       if (updatedAgendas.length > 0) {
@@ -553,6 +556,9 @@ export default function App() {
       setView("meeting")
       setBriefTab("priority")
       setUploadOpen(false)
+      setAgendaFile(null)
+      setAgendaMeetingTitle("")
+      setAgendaMeetingDate("")
       toast.success("Agenda packet successfully uploaded and processed by FastAPI.")
     } catch (error) {
       console.error(error)
@@ -562,8 +568,9 @@ export default function App() {
     }
   }
 
-  // Add source dialog: reads the file's text (first 500 characters become the excerpt), saves the source on
-  // the backend, and attaches it to the open item. New sources start as "Not approved".
+  // Add source dialog: reads the file's full text, saves the source on the backend, and attaches it to the
+  // open item. New sources start as "Not approved". The analysis searches the whole text; source cards only
+  // show a short preview (see mapSource in api.ts).
   const addSource = async () => {
     if (!checkAuth()) return;
     if (!sourceFile && !sourceTitle.trim()) {
@@ -578,7 +585,9 @@ export default function App() {
         type: sourceType,
         date: new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }),
         url: sourceUrl.trim(),
-        excerpt: text.replace(/\s+/g, " ").trim().slice(0, 500) || "No text excerpt was supplied.",
+        // Full text. Spaces are tidied but line breaks are kept, because the backend splits a source into
+        // paragraphs at blank lines when it looks for evidence.
+        excerpt: text.replace(/\r\n?/g, "\n").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim() || "No text excerpt was supplied.",
         fileName: sourceFile?.name,
       }
 
@@ -1181,6 +1190,17 @@ export default function App() {
             />
           </div>
           {agendaFile && <div className="flex items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800"><FileText className="size-4" /> {agendaFile.name}</div>}
+          {/* Meeting details, saved with the agenda and shown in the page header and the export. */}
+          <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
+            <label className="block space-y-2 text-sm font-medium">
+              Meeting title <span className="font-normal text-slate-400">optional</span>
+              <Input value={agendaMeetingTitle} onChange={(event) => setAgendaMeetingTitle(event.target.value)} placeholder="City Council Regular Meeting" />
+            </label>
+            <label className="block space-y-2 text-sm font-medium">
+              Meeting date <span className="font-normal text-slate-400">optional</span>
+              <Input type="date" value={agendaMeetingDate} onChange={(event) => setAgendaMeetingDate(event.target.value)} />
+            </label>
+          </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setUploadOpen(false)}>Cancel</Button>
             <Button onClick={processAgenda} disabled={processing} className="bg-blue-600 hover:bg-blue-700 text-white">
