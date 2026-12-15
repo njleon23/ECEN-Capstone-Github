@@ -51,12 +51,19 @@ class LLMProvider(Protocol):
 class OpenAICompatibleProvider:
     def __init__(self, *, base_url: str = "https://api.openai.com/v1",
                  model: str = "gpt-4o-mini", api_key_env: str = "LLM_API_KEY",
-                 timeout: float = 60.0, embedding_model: str = "text-embedding-3-small"):
+                 timeout: float = 60.0, embedding_model: str = "text-embedding-3-small",
+                 max_output_tokens: Optional[int] = None, token_param: str = "max_tokens",
+                 send_temperature: bool = True, json_mode: bool = True):
         self.base_url = base_url.rstrip("/")
         self.model_id = model
         self.embedding_model = embedding_model
         self.api_key_env = api_key_env
         self.timeout = timeout
+        # Spring additions. Defaults keep the Fall 2026 request body unchanged.
+        self.max_output_tokens = max_output_tokens
+        self.token_param = token_param            # newer models use "max_completion_tokens"
+        self.send_temperature = send_temperature  # some models accept only their default
+        self.json_mode = json_mode                # False for servers without response_format
 
     def _post(self, path: str, payload: Dict[str, Any]) -> tuple[Dict[str, Any], Optional[str]]:
         key = os.environ.get(self.api_key_env)
@@ -82,7 +89,9 @@ class OpenAICompatibleProvider:
                 raise ProviderError("The LLM provider rejected the server credentials.")
             if e.code >= 500:
                 raise DependencyUnavailable(f"The LLM provider returned HTTP {e.code}.")
-            raise ProviderError(f"The LLM provider returned HTTP {e.code}.")
+            err = ProviderError(f"The LLM provider returned HTTP {e.code}.")
+            err.http_code = e.code                        # lets complete_json detect HTTP 400
+            raise err
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             raise DependencyUnavailable(f"Could not reach the LLM provider: {type(e).__name__}.")
         try:
@@ -90,16 +99,34 @@ class OpenAICompatibleProvider:
         except json.JSONDecodeError:
             raise ProviderError("The LLM provider returned a non-JSON response.")
 
+    def _chat_payload(self, system: str, user: str, temperature: float,
+                      json_mode: bool) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {
+            "model": self.model_id,
+            "messages": [{"role": "system", "content": system},
+                         {"role": "user", "content": user}],
+        }
+        if self.send_temperature:
+            payload["temperature"] = temperature
+        if json_mode:
+            payload["response_format"] = {"type": "json_object"}
+        if self.max_output_tokens:
+            payload[self.token_param] = self.max_output_tokens
+        return payload
+
     def complete_json(self, *, system: str, user: str, temperature: float = 0.2,
                       ) -> ProviderResponse:
         started = time.monotonic()
-        data, request_id = self._post("/chat/completions", {
-            "model": self.model_id,
-            "temperature": temperature,
-            "response_format": {"type": "json_object"},
-            "messages": [{"role": "system", "content": system},
-                         {"role": "user", "content": user}],
-        })
+        try:
+            data, request_id = self._post(
+                "/chat/completions", self._chat_payload(system, user, temperature, self.json_mode))
+        except ProviderError as e:
+            # Some OpenAI-compatible servers reject response_format with HTTP 400. Retry once
+            # without it; the briefing parser already tolerates fenced or plain JSON text.
+            if not (self.json_mode and getattr(e, "http_code", None) == 400):
+                raise
+            data, request_id = self._post(
+                "/chat/completions", self._chat_payload(system, user, temperature, False))
         try:
             text = data["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError):

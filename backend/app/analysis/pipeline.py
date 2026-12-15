@@ -63,9 +63,15 @@ class AnalysisPipeline:
                  score_config: ScoreConfig = DEFAULT_SCORE_CONFIG,
                  gen_config: GenerationConfig = DEFAULT_GENERATION_CONFIG,
                  audit: AuditSink = _noop_audit,
-                 sleep: Callable[[float], None] = time.sleep):
+                 sleep: Callable[[float], None] = time.sleep,
+                 fallback_provider: Optional[LLMProvider] = None,
+                 fallback_gen_config: GenerationConfig = DEFAULT_GENERATION_CONFIG):
         self.retriever = retriever
         self.provider = provider
+        # Spring 2027 (ANA-014): when the live model fails, this stand-in writes the draft
+        # and the briefing says so. None keeps the Fall 2026 behavior (no briefing).
+        self.fallback_provider = fallback_provider
+        self.fallback_gen_config = fallback_gen_config
         self.score_config = score_config
         self.gen_config = gen_config
         self.audit = audit
@@ -149,6 +155,7 @@ class AnalysisPipeline:
             job.priority = priority
 
             job.progress_message = "Generating briefing"
+            fallback_error: Optional[AnalyticsError] = None
             revision = self._revisions.get(item.item_id, 0) + 1
             try:
                 briefing = generate_briefing(
@@ -156,16 +163,40 @@ class AnalysisPipeline:
                     revision=revision, procedural=procedural, sleep=self.sleep,
                     on_response=on_response)
             except AnalyticsError as e:
-                # Provider outage, rate limit, or unusable output after retries.
-                job.state = "degraded"
-                job.error = e.to_dict()
-                job.progress_message = ("Briefing could not be generated. Sources and the "
-                                        "priority score are available for manual preparation.")
-                self._finish(job, item, responses, usage)
-                return job
+                # Provider outage, rate limit, cost cap, or unusable output after retries.
+                previous = self._latest.get(item.item_id)
+                # REL-004: never let a stand-in draft replace an earlier briefing that the
+                # live model wrote (and staff may already have reviewed).
+                keep_previous = (previous is not None and previous.model_id
+                                 != getattr(self.fallback_provider, "model_id", None))
+                if self.fallback_provider is None or keep_previous:
+                    job.state = "degraded"
+                    job.error = e.to_dict()
+                    job.progress_message = ("Briefing could not be generated. Sources and the "
+                                            "priority score are available for manual preparation.")
+                    self._finish(job, item, responses, usage)
+                    return job
+                fallback_error = e
+                briefing = generate_briefing(
+                    item, retrieved, priority, self.fallback_provider, self.fallback_gen_config,
+                    revision=revision, procedural=procedural, sleep=self.sleep)
+                briefing.warnings.insert(0, (
+                    f"The live language model was unavailable ({e.code}). This draft was "
+                    "written by the rule-based stand-in and quotes the sources; it is not "
+                    "AI-written. Retry later for a model-written draft."))
+                self.audit({"event_type": "llm_fallback_used", "job_id": job.job_id,
+                            "item_id": item.item_id, "time": utc_now(), "error_code": e.code,
+                            "fallback_model_id": briefing.model_id})
 
             job.briefing = briefing
-            if procedural:
+            if fallback_error is not None:
+                # Keep the briefing (so staff are not left empty-handed) but do not report
+                # a clean "completed": the job says what happened.
+                job.state = "degraded"
+                job.error = fallback_error.to_dict()
+                job.progress_message = ("The language model was unavailable; a rule-based draft "
+                                        "is shown instead.")
+            elif procedural:
                 job.state = "completed"                  # nothing to prepare, not a failure
                 job.progress_message = "Procedural item: not scored or briefed."
             elif briefing.incomplete or priority.incomplete:
@@ -227,6 +258,20 @@ class AnalysisPipeline:
             raise
         except AnalyticsError as e:
             result = AnswerResult(status="failed", error_code=e.code, message=e.message)
+            if self.fallback_provider is not None:
+                try:
+                    result = answer_question(
+                        question, item, self.retriever, self.fallback_provider,
+                        source_ids=source_ids, score_config=self.score_config,
+                        gen_config=self.fallback_gen_config, sleep=self.sleep)
+                    if result.status == "answered":
+                        result.message = (
+                            f"The language model was unavailable ({e.code}); this answer quotes "
+                            "the sources directly. " + (result.message or "")).strip()
+                    self.audit({"event_type": "llm_fallback_used", "item_id": item.item_id,
+                                "time": utc_now(), "error_code": e.code})
+                except AnalyticsError:
+                    result = AnswerResult(status="failed", error_code=e.code, message=e.message)
         self.audit({"event_type": "followup_question", "item_id": item.item_id,
                     "time": utc_now(), "status": result.status,
                     "model_id": responses[-1].model_id if responses else None,
@@ -251,6 +296,7 @@ class AnalysisPipeline:
                      hashlib.sha256(item.source_text.encode()).hexdigest()[:16]],
             "sources": sources, "score_config": self.score_config.version,
             "prompt": self.gen_config.prompt_version,
+            "grounding": self.gen_config.grounding_mode,
             "model": getattr(self.provider, "model_id", ""),
         }, sort_keys=True)
         return hashlib.sha256(blob.encode()).hexdigest()[:24]

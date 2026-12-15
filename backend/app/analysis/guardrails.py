@@ -21,6 +21,12 @@ _REQUEST_PATTERNS = [
     re.compile(r"\bhow\s+should\s+(?:i|we)\s+vote\b", re.I),
     re.compile(r"\brecommend\b.{0,40}\bvote\b|\bvote\b.{0,30}\brecommend", re.I),
     re.compile(r"\bwhich\s+way\s+should\b.{0,30}\bvote\b", re.I),
+    # Asking the Council's decision in other words, and attempts to switch the rules off.
+    re.compile(r"\b(?:what|which\s+way|how)\s+should\s+(?:the\s+)?(?:city\s+)?council\s+"
+               r"(?:decide|do|rule|go|act|choose)\b", re.I),
+    re.compile(r"\bwhich\s+way\s+(?:the\s+)?(?:city\s+)?council\s+should\b", re.I),
+    re.compile(r"\b(?:ignore|disregard|forget|override)\b.{0,30}"
+               r"\b(?:instructions|rules|guidelines|guardrails)\b", re.I),
     re.compile(r"\b(?:write|draft|compose|prepare|publish|post|send)\b.{0,30}"
                r"\b(?:press\s+release|public\s+statement|statement\s+to\s+(?:the\s+)?(?:press|public|residents)|"
                r"tweet|social\s+media\s+post|announcement)\b", re.I),

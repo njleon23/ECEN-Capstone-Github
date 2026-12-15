@@ -29,8 +29,9 @@ from .llm_client import LLMProvider, ProviderResponse
 from .models import (AgendaItem, AnticipatedQuestion, Briefing, Citation, Claim,
                      PriorityResult, RetrievedPassage)
 from .retry import call_with_retries
-from .text_utils import (extract_dollar_amounts, first_sentences, normalize_numbers,
-                         strip_money)
+from .grounding import downgrade, verify_text
+from .text_utils import (clean_for_prompt, extract_dollar_amounts, first_sentences,
+                         normalize_numbers, strip_money)
 
 MAX_SUMMARY_CHARS = 1200
 MAX_TEXT_CHARS = 600
@@ -57,7 +58,8 @@ def build_evidence(item: AgendaItem, retrieved: Sequence[RetrievedPassage],
                    config: GenerationConfig) -> Tuple[List[Dict[str, Any]],
                                                       Dict[str, Citation], Dict[str, str]]:
     """Return (evidence list for the prompt, citations by id, full text by id)."""
-    item_text = item.source_text[:3000]
+    clean = clean_for_prompt if config.sanitize_evidence else (lambda t: t)
+    item_text = clean(item.source_text[:3000])
     evidence = [{"id": "item", "title": f"Agenda item {item.item_number}: {item.title}",
                  "type": "agenda", "date": None, "location": "agenda item text",
                  "text": item_text}]
@@ -68,7 +70,7 @@ def build_evidence(item: AgendaItem, retrieved: Sequence[RetrievedPassage],
     texts: Dict[str, str] = {"item": item_text}
     for r in list(retrieved)[: config.max_evidence_passages]:
         p = r.passage
-        body = p.text[: config.max_passage_chars]
+        body = clean(p.text[: config.max_passage_chars])
         evidence.append({"id": p.passage_id, "title": p.source_title, "type": p.source_type,
                          "date": p.source_date, "location": p.location,
                          "relevance": round(r.relevance, 2), "text": body})
@@ -153,7 +155,7 @@ def figures_supported(claim_text: str, cited_text: str) -> bool:
 
 
 def _claims(raw: Any, where: str, allowed: set, texts: Dict[str, str],
-            warnings: List[str], *, fact_section: bool) -> List[Claim]:
+            warnings: List[str], *, fact_section: bool, strict: bool = False) -> List[Claim]:
     if raw is None:
         return []
     if not isinstance(raw, list):
@@ -176,13 +178,22 @@ def _claims(raw: Any, where: str, allowed: set, texts: Dict[str, str],
         else:
             cited_text = " ".join(texts[x] for x in ids)
             support = "supported" if figures_supported(text, cited_text) else "uncertain"
+            if strict:
+                # Spring: a second, stricter check. It can only LOWER a label, never raise it.
+                verdict = verify_text(text, [texts[x] for x in ids])
+                lowered = downgrade(support, verdict.label)
+                if lowered != support:
+                    warnings.append(
+                        f"A statement in {where} was labeled {lowered} by the grounding "
+                        f"check ({'; '.join(verdict.reasons) or 'weak match to the cited text'}).")
+                support = lowered
         kind = "fact" if (fact_section and support == "supported") else "interpretation"
         claims.append(Claim(text=text, citation_ids=ids, support=support, kind=kind))
     return claims
 
 
 def _questions(raw: Any, allowed: set, texts: Dict[str, str], warnings: List[str],
-               limit: int) -> List[AnticipatedQuestion]:
+               limit: int, strict: bool = False) -> List[AnticipatedQuestion]:
     if raw is None:
         return []
     if not isinstance(raw, list):
@@ -208,6 +219,8 @@ def _questions(raw: Any, allowed: set, texts: Dict[str, str], warnings: List[str
         if draft is not None:
             unsupported = not ids or not figures_supported(
                 draft, " ".join(texts[x] for x in ids))
+            if strict and ids and not unsupported:
+                unsupported = verify_text(draft, [texts[x] for x in ids]).label != "supported"
             if (unsupported or confirm) and "[confirm" not in draft.lower():
                 who = ", ".join(confirm) if confirm else "responsible department"
                 draft = f"{draft} [confirm with {who}]"
@@ -232,16 +245,27 @@ def normalize_briefing(payload: Dict[str, Any], item: AgendaItem,
         warnings.append("The generated summary was replaced because it appeared to "
                         "recommend a vote or decision.")
         summary = first_sentences(item.source_text, 2, 500) or item.title
+    strict = config.grounding_mode == "strict"
+    if strict:
+        # The summary has no citations, so check it against everything the model was shown.
+        verdict = verify_text(summary, list(texts.values()))
+        if verdict.label == "unsupported":
+            warnings.append("The generated summary was replaced because the grounding check "
+                            "could not match it to the agenda item or the evidence.")
+            summary = first_sentences(item.source_text, 2, 500) or item.title
+        elif verdict.label == "uncertain":
+            warnings.append("The summary could not be fully matched to the evidence; "
+                            "check it against the agenda item text.")
     parts = {
         "summary": summary.strip(),
         "key_facts": _claims(payload.get("key_facts"), "key_facts", allowed, texts,
-                             warnings, fact_section=True),
+                             warnings, fact_section=True, strict=strict),
         "concerns": _claims(payload.get("concerns"), "concerns", allowed, texts,
-                            warnings, fact_section=False),
+                            warnings, fact_section=False, strict=strict),
         "anticipated_questions": _questions(payload.get("anticipated_questions"), allowed,
-                                            texts, warnings, config.max_questions),
+                                            texts, warnings, config.max_questions, strict),
         "talking_points": _claims(payload.get("talking_points"), "talking_points", allowed,
-                                  texts, warnings, fact_section=False),
+                                  texts, warnings, fact_section=False, strict=strict),
     }
     return parts, warnings
 

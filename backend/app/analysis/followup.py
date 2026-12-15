@@ -20,6 +20,7 @@ from .briefing import build_evidence, figures_supported, parse_json_object
 from .config import (DEFAULT_GENERATION_CONFIG, DEFAULT_SCORE_CONFIG, GenerationConfig,
                      ScoreConfig)
 from .errors import InvalidRequest, SchemaValidationError
+from .grounding import verify_text
 from .guardrails import REFUSAL_MESSAGE, output_violation, request_violation
 from .llm_client import LLMProvider, ProviderResponse
 from .models import AgendaItem, AnswerResult
@@ -109,7 +110,17 @@ def answer_question(question: str, item: AgendaItem, retriever: Retriever,
 
     cited = [citations[i] for i in result["ids"]]
     message = ""
-    if not figures_supported(result["answer"], " ".join(texts[i] for i in result["ids"])):
+    if gen_config.grounding_mode == "strict":
+        verdict = verify_text(result["answer"], [texts[i] for i in result["ids"]])
+        if verdict.label == "unsupported":
+            # The model cited sources, but the answer does not match them. Do not show it.
+            return AnswerResult(status="insufficient_evidence", error_code="INSUFFICIENT_EVIDENCE",
+                                message=INSUFFICIENT_MESSAGE)
+        if verdict.label == "uncertain":
+            message = ("Part of this answer could not be matched to the cited text "
+                       f"({'; '.join(verdict.reasons) or 'weak match'}). "
+                       "Check the sources before using it.")
+    if not message and not figures_supported(result["answer"], " ".join(texts[i] for i in result["ids"])):
         message = ("Some figures in this answer could not be matched to the cited text. "
                    "Check the sources before using them.")
     return AnswerResult(status="answered", answer=result["answer"], citations=cited,

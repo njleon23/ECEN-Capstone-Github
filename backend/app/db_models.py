@@ -551,3 +551,29 @@ class AuthSessionRecord(Base):
     user: Mapped[UserRecord] = relationship(
         back_populates="sessions",
     )
+
+
+class LLMCallRecord(Base):
+    """One call to the language model provider (FSR ANA-014). Holds no prompt text,
+    no response text and no key: only what is needed to enforce the cost cap and to
+    report usage."""
+
+    __tablename__ = "llm_calls"
+    __table_args__ = (
+        Index("idx_llm_calls_created_at", "created_at"),
+    )
+
+    call_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False,
+    )
+    task: Mapped[str] = mapped_column(String(32), nullable=False)
+    model_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    request_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    prompt_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    completion_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cost_usd: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    elapsed_seconds: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    estimated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

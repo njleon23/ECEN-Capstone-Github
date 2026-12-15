@@ -104,3 +104,18 @@ def contains_any(text: str, phrases: Iterable[str]) -> int:
     """Count how many distinct phrases occur in text (case-insensitive)."""
     lowered = text.lower()
     return sum(1 for p in phrases if p in lowered)
+
+
+# Characters that can hide instructions from a human reader or break the JSON request:
+# control characters except tab/newline, zero-width and bidirectional controls.
+_INVISIBLE = re.compile(
+    "[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
+
+
+def clean_for_prompt(text: str) -> str:
+    """Remove invisible and control characters before text is sent to a model.
+
+    This does not make text safe on its own; prompt injection is handled by telling the
+    model that evidence is data, by validating every output, and by human review. It
+    only removes characters a reviewer could not see in the source."""
+    return _INVISIBLE.sub("", text)

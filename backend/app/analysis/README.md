@@ -35,9 +35,16 @@ Session) are not scored or briefed. See `ScoreConfig.procedural_title_patterns`.
 
 | Variable | Meaning |
 |---|---|
-| `LLM_API_KEY` | If set, the real OpenAI-compatible provider is used. If unset, the offline stand-in is used. Never commit it or send it to the browser. |
-| `LLM_BASE_URL` | Default `https://api.openai.com/v1` |
-| `LLM_MODEL` | Default `gpt-4o-mini` |
+| `LLM_MODE` | `offline` (default), `live`, or `live_with_fallback`. **A key alone no longer turns on a paid model.** |
+| `LLM_MODEL`, `LLM_BASE_URL` | Required model name (live modes); base URL defaults to `https://api.openai.com/v1`. `http://` only for localhost. |
+| `LLM_API_KEY` (name set by `LLM_API_KEY_ENV`) | The key. Read from the server environment at call time. Never commit it or send it to the browser. |
+| `LLM_PRICE_INPUT_PER_MTOK`, `LLM_PRICE_OUTPUT_PER_MTOK` | Required in live modes. Dollars per million tokens; used by the cost cap. |
+| `LLM_DAILY_CAP_USD`, `LLM_MONTHLY_CAP_USD` | Cost caps (defaults 5 and 50, UTC periods). Calls stop when reached. |
+| `LLM_TIMEOUT_SECONDS`, `LLM_MAX_OUTPUT_TOKENS`, `LLM_TOKEN_PARAM` | Request limits (defaults 60, 1500, `max_tokens`). |
+| `LLM_BREAKER_FAILURES`, `LLM_BREAKER_COOLDOWN_SECONDS` | Circuit breaker (defaults 5 and 60). |
+| `LLM_STRICT_GROUNDING` | `true` (default) adds the claim-level grounding check to live output. |
+
+See `docs/LLM_INTEGRATION.md` for the design, the API, and the spring validation scripts.
 
 Every briefing carries `model_id` (`offline-extractive-v1` for the stand-in) so the UI can say
 which one produced it.
