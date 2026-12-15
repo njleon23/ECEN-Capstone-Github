@@ -454,3 +454,22 @@ def get_latest_briefing(
         raise AnalysisRepositoryError(
             "The latest briefing could not be retrieved."
         ) from error
+
+
+def list_latest_briefings(limit: int = 500) -> list[Briefing]:
+    """The newest revision of each item's briefing, newest first (grounding report)."""
+    newest = (
+        select(BriefingRecord.item_id, func.max(BriefingRecord.revision).label("rev"))
+        .group_by(BriefingRecord.item_id).subquery()
+    )
+    statement = (
+        select(BriefingRecord)
+        .join(newest, (BriefingRecord.item_id == newest.c.item_id)
+              & (BriefingRecord.revision == newest.c.rev))
+        .order_by(BriefingRecord.generated_at.desc()).limit(limit)
+    )
+    try:
+        with SessionLocal() as database:
+            return [_briefing_record_to_model(r) for r in database.scalars(statement)]
+    except (SQLAlchemyError, ValueError, TypeError) as error:
+        raise AnalysisRepositoryError("Briefings could not be retrieved.") from error

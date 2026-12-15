@@ -100,6 +100,10 @@ class GenerationConfig:
     max_questions: int = 5
     temperature: float = 0.2
     max_retries: int = 1                 # ICD: at most one automatic retry
+    # Spring 2027 additions. The defaults keep the Fall 2026 behavior unchanged.
+    sanitize_evidence: bool = False      # strip control and invisible characters from evidence
+    grounding_mode: str = "figures"      # "figures" = dollar and number match only;
+                                         # "strict" = also the lexical grounding check
 
     system_instruction: str = (
         "You prepare briefing material for City staff ahead of a public City Council "

@@ -286,7 +286,7 @@ The following capabilities are still under development:
 - Source records are not yet persistently attached to individual agenda items.
 - Original supporting-source files are not yet preserved by the backend.
 - The frontend does not yet load live scores, briefings, or answers from the analysis endpoints. It no longer calculates its own score, and its demo data uses a placeholder schema.
-- Briefings come from a rule-based offline stand-in (not an AI) unless an `LLM_API_KEY` is set on the server. The live provider has not been tested against a real service.
+- Briefings come from a rule-based offline stand-in (not an AI) unless the server sets `LLM_MODE=live` or `live_with_fallback` with a model, prices, cost caps and an API key (see `docs/LLM_INTEGRATION.md`). Until `python3 -m validation.llm_smoke` has passed against the chosen vendor, the live path has only been tested against a local fake server.
 - Retrieval is keyword-based (BM25), so it can miss paraphrases. Analysis jobs and briefings are held in memory and are lost when the server restarts.
 - The score weights, thresholds, and word lists are proposals that the City has not validated. Analysis uses all approved sources, not only the ones attached to an item.
 - Review, approval, revision history, and feedback are not yet persisted.

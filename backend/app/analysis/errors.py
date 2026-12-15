@@ -54,3 +54,16 @@ class SchemaValidationError(ProviderError):
     """Model output parsed but did not meet the briefing schema or citation rules."""
 
     code = "PROVIDER_ERROR"
+
+
+class BudgetExceeded(AnalyticsError):
+    """The configured LLM cost cap is reached, or spending cannot be verified (ANA-014).
+
+    Not retryable: waiting for the next day or month, or raising the cap, is a decision
+    for an administrator. The pipeline treats it like any other provider failure and
+    falls back to the rule-based stand-in when one is configured."""
+
+    code, http_status = "COST_CAP_REACHED", 503
+
+    def __init__(self, message: str = ""):
+        super().__init__(message, retryable=False)
