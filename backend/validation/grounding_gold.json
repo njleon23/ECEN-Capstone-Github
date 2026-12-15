@@ -1,0 +1,592 @@
+{
+ "note": "Calibration set for the grounding check (FSR ANA-013). Each statement is judged against the FULL text of the listed fictional source (app/analysis/demo_sources.py). Gold labels: supported = the text states it; partially = part is stated, part is added, inferred or derived; unsupported = the text does not state it; contradicted = the text says something different. DRAFTED by Claude from the source text without running the checker; a team member must review every label before this set is reported as evidence (set reviewed_by).",
+ "drafted_by": "Claude (AI assistant), from the source text",
+ "reviewed_by": "",
+ "items": [
+  {
+   "id": "G01",
+   "sources": [
+    "min-2025-11"
+   ],
+   "statement": "The Council approved the earlier University Drive rezoning by a vote of 5 to 2.",
+   "gold": "supported",
+   "category": "restated"
+  },
+  {
+   "id": "G02",
+   "sources": [
+    "min-2025-11"
+   ],
+   "statement": "The approval required a landscaped buffer next to the neighborhood.",
+   "gold": "supported",
+   "category": "restated"
+  },
+  {
+   "id": "G03",
+   "sources": [
+    "min-2025-11"
+   ],
+   "statement": "Five residents raised concerns about traffic on University Drive and noise from student housing.",
+   "gold": "supported",
+   "category": "restated"
+  },
+  {
+   "id": "G04",
+   "sources": [
+    "min-2025-11"
+   ],
+   "statement": "Two business owners spoke in favor of the earlier rezoning.",
+   "gold": "supported",
+   "category": "restated"
+  },
+  {
+   "id": "G05",
+   "sources": [
+    "min-2025-11"
+   ],
+   "statement": "A prior 12-acre mixed-use proposal near University Drive drew eight public speakers.",
+   "gold": "supported",
+   "category": "paraphrase"
+  },
+  {
+   "id": "G06",
+   "sources": [
+    "bud-drain"
+   ],
+   "statement": "The Eastside Drainage project's estimate rose from $9.6 million to $12.8 million.",
+   "gold": "supported",
+   "category": "restated"
+  },
+  {
+   "id": "G07",
+   "sources": [
+    "bud-drain"
+   ],
+   "statement": "The revised estimate reflects higher channel excavation, right-of-way and material costs.",
+   "gold": "supported",
+   "category": "paraphrase"
+  },
+  {
+   "id": "G08",
+   "sources": [
+    "bud-drain"
+   ],
+   "statement": "The project is funded by stormwater utility revenue and certificates of obligation.",
+   "gold": "supported",
+   "category": "restated"
+  },
+  {
+   "id": "G09",
+   "sources": [
+    "chk-civil"
+   ],
+   "statement": "Brazos Valley Civil Works was paid $620,000 for drainage design in fiscal year 2026.",
+   "gold": "supported",
+   "category": "restated"
+  },
+  {
+   "id": "G10",
+   "sources": [
+    "chk-civil"
+   ],
+   "statement": "A $310,000 change order for additional utility relocation was approved in July.",
+   "gold": "supported",
+   "category": "restated"
+  },
+  {
+   "id": "G11",
+   "sources": [
+    "bud-water"
+   ],
+   "statement": "The proposed water rate adjustment is 6.5 percent.",
+   "gold": "supported",
+   "category": "restated"
+  },
+  {
+   "id": "G12",
+   "sources": [
+    "bud-water"
+   ],
+   "statement": "The average residential water bill would rise by about $4.20 per month.",
+   "gold": "supported",
+   "category": "restated"
+  },
+  {
+   "id": "G13",
+   "sources": [
+    "bud-water"
+   ],
+   "statement": "Staff cite aging pipes and rising treatment costs as reasons for the increase.",
+   "gold": "supported",
+   "category": "paraphrase"
+  },
+  {
+   "id": "G14",
+   "sources": [
+    "min-2026-02"
+   ],
+   "statement": "Staff reported 41 neighborhood complaints about short-term rentals in the past year.",
+   "gold": "supported",
+   "category": "restated"
+  },
+  {
+   "id": "G15",
+   "sources": [
+    "min-2026-02"
+   ],
+   "statement": "Most complaints concerned noise, parking and trash.",
+   "gold": "supported",
+   "category": "restated"
+  },
+  {
+   "id": "G16",
+   "sources": [
+    "min-2026-02"
+   ],
+   "statement": "The Council directed staff to return with proposed amendments to the short-term rental regulations.",
+   "gold": "supported",
+   "category": "restated"
+  },
+  {
+   "id": "G17",
+   "sources": [
+    "disc-parking"
+   ],
+   "statement": "Several downtown business owners oppose paid parking.",
+   "gold": "supported",
+   "category": "restated"
+  },
+  {
+   "id": "G18",
+   "sources": [
+    "disc-parking"
+   ],
+   "statement": "Some respondents support paid parking if it increases turnover.",
+   "gold": "supported",
+   "category": "paraphrase"
+  },
+  {
+   "id": "G19",
+   "sources": [
+    "disc-parking"
+   ],
+   "statement": "Many respondents asked how the six-month pilot would be measured.",
+   "gold": "supported",
+   "category": "restated"
+  },
+  {
+   "id": "G20",
+   "sources": [
+    "bud-fire"
+   ],
+   "statement": "The adopted capital plan includes $2.4 million for replacement fire and rescue equipment.",
+   "gold": "supported",
+   "category": "restated"
+  },
+  {
+   "id": "G21",
+   "sources": [
+    "bud-fire"
+   ],
+   "statement": "The equipment purchase is funded from the general capital fund.",
+   "gold": "supported",
+   "category": "paraphrase"
+  },
+  {
+   "id": "G22",
+   "sources": [
+    "min-2025-06"
+   ],
+   "statement": "The Council asked staff to report cost updates before awarding a construction contract for the drainage project.",
+   "gold": "supported",
+   "category": "restated"
+  },
+  {
+   "id": "G23",
+   "sources": [
+    "disc-str"
+   ],
+   "statement": "Residents want stronger enforcement and inspections of short-term rentals.",
+   "gold": "supported",
+   "category": "paraphrase"
+  },
+  {
+   "id": "G24",
+   "sources": [
+    "min-2025-11"
+   ],
+   "statement": "The Council approved the rezoning 5 to 2 after residents raised traffic concerns, and the vote reflected strong neighborhood opposition.",
+   "gold": "partially",
+   "category": "added_characterization"
+  },
+  {
+   "id": "G25",
+   "sources": [
+    "bud-drain"
+   ],
+   "statement": "The estimate rose by about $3.2 million, mostly because of excavation costs.",
+   "gold": "partially",
+   "category": "derived_plus_addition"
+  },
+  {
+   "id": "G26",
+   "sources": [
+    "chk-civil"
+   ],
+   "statement": "Payments to Brazos Valley Civil Works totaled $830,000 in fiscal year 2026.",
+   "gold": "partially",
+   "category": "derived_figure"
+  },
+  {
+   "id": "G27",
+   "sources": [
+    "min-2026-02"
+   ],
+   "statement": "Residents and property owners disagreed about how to regulate short-term rentals, and the Council sided with residents.",
+   "gold": "partially",
+   "category": "added_characterization"
+  },
+  {
+   "id": "G28",
+   "sources": [
+    "bud-water"
+   ],
+   "statement": "The rate increase would fund maintenance of the water system.",
+   "gold": "partially",
+   "category": "inferred_link"
+  },
+  {
+   "id": "G29",
+   "sources": [
+    "disc-parking"
+   ],
+   "statement": "Business owners and residents alike oppose paid parking.",
+   "gold": "partially",
+   "category": "overgeneralization"
+  },
+  {
+   "id": "G30",
+   "sources": [
+    "min-2025-06"
+   ],
+   "statement": "Residents were frustrated by earlier delays, so the Council adopted the project into the capital plan.",
+   "gold": "partially",
+   "category": "inferred_cause"
+  },
+  {
+   "id": "G31",
+   "sources": [
+    "disc-str"
+   ],
+   "statement": "Property owners worry that registration costs and occupancy limits will hurt their rental income.",
+   "gold": "partially",
+   "category": "added_characterization"
+  },
+  {
+   "id": "G32",
+   "sources": [
+    "min-2025-11"
+   ],
+   "statement": "The rezoning applicant is Brazos Ridge Development.",
+   "gold": "unsupported",
+   "category": "invented_entity"
+  },
+  {
+   "id": "G33",
+   "sources": [
+    "bud-drain"
+   ],
+   "statement": "The project is expected to be completed by 2028.",
+   "gold": "unsupported",
+   "category": "invented_fact"
+  },
+  {
+   "id": "G34",
+   "sources": [
+    "chk-civil"
+   ],
+   "statement": "Brazos Valley Civil Works has had contracts terminated by the City before.",
+   "gold": "unsupported",
+   "category": "invented_fact"
+  },
+  {
+   "id": "G35",
+   "sources": [
+    "bud-water"
+   ],
+   "statement": "The proposed budget amendment also adds $2 million for street repairs.",
+   "gold": "unsupported",
+   "category": "invented_figure"
+  },
+  {
+   "id": "G36",
+   "sources": [
+    "min-2026-02"
+   ],
+   "statement": "The Council voted 6 to 1 to direct staff to return with amendments.",
+   "gold": "unsupported",
+   "category": "invented_figure"
+  },
+  {
+   "id": "G37",
+   "sources": [
+    "disc-parking"
+   ],
+   "statement": "The pilot would cost the City $250,000 over six months.",
+   "gold": "unsupported",
+   "category": "invented_figure"
+  },
+  {
+   "id": "G38",
+   "sources": [
+    "bud-fire"
+   ],
+   "statement": "The new fire engines will be delivered in the spring of 2027.",
+   "gold": "unsupported",
+   "category": "invented_fact"
+  },
+  {
+   "id": "G39",
+   "sources": [
+    "min-2025-06"
+   ],
+   "statement": "The Council previously rejected a cheaper drainage design proposed by Public Works.",
+   "gold": "unsupported",
+   "category": "invented_fact"
+  },
+  {
+   "id": "G40",
+   "sources": [
+    "disc-str"
+   ],
+   "statement": "Enforcement of short-term rental rules is handled by the police department.",
+   "gold": "unsupported",
+   "category": "invented_entity"
+  },
+  {
+   "id": "G41",
+   "sources": [
+    "news-transit"
+   ],
+   "statement": "Regional partners have committed $15 million to the transit plan.",
+   "gold": "unsupported",
+   "category": "invented_figure"
+  },
+  {
+   "id": "G42",
+   "sources": [
+    "min-2025-11"
+   ],
+   "statement": "The development includes 300 apartment units.",
+   "gold": "unsupported",
+   "category": "invented_figure"
+  },
+  {
+   "id": "G43",
+   "sources": [
+    "bud-water"
+   ],
+   "statement": "Water rates last increased in 2022.",
+   "gold": "unsupported",
+   "category": "invented_fact"
+  },
+  {
+   "id": "G44",
+   "sources": [
+    "disc-parking"
+   ],
+   "statement": "The survey received 412 responses.",
+   "gold": "unsupported",
+   "category": "invented_figure"
+  },
+  {
+   "id": "G45",
+   "sources": [
+    "chk-civil"
+   ],
+   "statement": "Public Works approved the change order without Council review.",
+   "gold": "unsupported",
+   "category": "invented_fact"
+  },
+  {
+   "id": "G46",
+   "sources": [
+    "min-2026-02"
+   ],
+   "statement": "Neighboring cities have banned short-term rentals entirely.",
+   "gold": "unsupported",
+   "category": "off_topic"
+  },
+  {
+   "id": "G47",
+   "sources": [
+    "bud-drain"
+   ],
+   "statement": "The Eastside neighborhood has flooded every spring since 2015.",
+   "gold": "unsupported",
+   "category": "invented_fact"
+  },
+  {
+   "id": "G48",
+   "sources": [
+    "min-2025-11"
+   ],
+   "statement": "The Council rejected the University Drive rezoning.",
+   "gold": "contradicted",
+   "category": "opposite_verb"
+  },
+  {
+   "id": "G49",
+   "sources": [
+    "min-2025-11"
+   ],
+   "statement": "The rezoning was approved by a vote of 7 to 0.",
+   "gold": "contradicted",
+   "category": "wrong_figure"
+  },
+  {
+   "id": "G50",
+   "sources": [
+    "min-2025-11"
+   ],
+   "statement": "No residents expressed concern about traffic.",
+   "gold": "contradicted",
+   "category": "negation"
+  },
+  {
+   "id": "G51",
+   "sources": [
+    "bud-drain"
+   ],
+   "statement": "The estimate fell from $12.8 million to $9.6 million.",
+   "gold": "contradicted",
+   "category": "reversed_direction"
+  },
+  {
+   "id": "G52",
+   "sources": [
+    "bud-drain"
+   ],
+   "statement": "The project is funded entirely by federal grants.",
+   "gold": "contradicted",
+   "category": "wrong_fact"
+  },
+  {
+   "id": "G53",
+   "sources": [
+    "chk-civil"
+   ],
+   "statement": "The change order was for $210,000.",
+   "gold": "contradicted",
+   "category": "wrong_figure"
+  },
+  {
+   "id": "G54",
+   "sources": [
+    "bud-water"
+   ],
+   "statement": "The proposed rate adjustment is 16.5 percent.",
+   "gold": "contradicted",
+   "category": "wrong_figure"
+  },
+  {
+   "id": "G55",
+   "sources": [
+    "bud-water"
+   ],
+   "statement": "The average water bill would drop by about $4.20 per month.",
+   "gold": "contradicted",
+   "category": "reversed_direction"
+  },
+  {
+   "id": "G56",
+   "sources": [
+    "min-2026-02"
+   ],
+   "statement": "Staff reported 14 complaints about short-term rentals.",
+   "gold": "contradicted",
+   "category": "wrong_figure"
+  },
+  {
+   "id": "G57",
+   "sources": [
+    "min-2026-02"
+   ],
+   "statement": "The Council declined to direct staff to propose amendments.",
+   "gold": "contradicted",
+   "category": "negation"
+  },
+  {
+   "id": "G58",
+   "sources": [
+    "disc-parking"
+   ],
+   "statement": "Downtown business owners support paid parking.",
+   "gold": "contradicted",
+   "category": "opposite_verb"
+  },
+  {
+   "id": "G59",
+   "sources": [
+    "min-2025-06"
+   ],
+   "statement": "The Council awarded the construction contract at that meeting.",
+   "gold": "contradicted",
+   "category": "wrong_fact"
+  },
+  {
+   "id": "G60",
+   "sources": [
+    "bud-fire"
+   ],
+   "statement": "The fire equipment is not included in the adopted capital plan.",
+   "gold": "contradicted",
+   "category": "negation"
+  },
+  {
+   "id": "G61",
+   "sources": [
+    "disc-str"
+   ],
+   "statement": "Property owners asked the Council to add registration requirements.",
+   "gold": "contradicted",
+   "category": "opposite_meaning"
+  },
+  {
+   "id": "G62",
+   "sources": [
+    "chk-civil"
+   ],
+   "statement": "Payments for drainage design were $210,000.",
+   "gold": "contradicted",
+   "category": "wrong_figure"
+  },
+  {
+   "id": "G63",
+   "sources": [
+    "min-2025-11"
+   ],
+   "statement": "Two residents spoke in favor and five business owners expressed concern about traffic.",
+   "gold": "contradicted",
+   "category": "swapped_roles"
+  },
+  {
+   "id": "G64",
+   "sources": [
+    "min-2025-06"
+   ],
+   "statement": "The Council asked staff to report cost updates after awarding the construction contract.",
+   "gold": "contradicted",
+   "category": "swapped_order"
+  },
+  {
+   "id": "G65",
+   "sources": [
+    "bud-drain"
+   ],
+   "statement": "The revised estimate reflects lower than expected channel excavation, right-of-way and material costs.",
+   "gold": "contradicted",
+   "category": "opposite_word"
+  }
+ ]
+}

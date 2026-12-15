@@ -66,6 +66,34 @@ hallucination measurement.
 * `GET /api/v1/llm/status`: mode, model, whether a key is configured (true/false), spend today and this month against the caps, breaker state, 30-day call, token and error counts.
 * `GET /api/v1/llm/grounding`: automatic monitor over the newest briefing per item: counts and rates of supported, uncertain and unsupported statements with 95% Wilson intervals, by model and prompt version. Use it to see a prompt or model change move the numbers.
 
+## Grounding check calibration (grounding-0.2.0)
+
+`python3 -m validation.grounding_calibration` scores the checker on 65 hand-judged statements about
+the fictional sources (`validation/grounding_gold.json`: 23 supported, 8 partially, 16 unsupported,
+18 contradicted). The labels were drafted from the source text without running the checker and must
+be reviewed by a team member (`reviewed_by` in the file) before the numbers are quoted as evidence.
+
+| Measure | First run (grounding-0.1.0) | After fixes (grounding-0.2.0) |
+|---|---|---|
+| False supports (system supported, gold unsupported or contradicted) | 8 of 34 (24%, 95% CI 12% to 40%) | 3 of 29 (10%, 95% CI 4% to 26%) |
+| Bad statements not labeled supported | 26 of 34 (76%) | 31 of 34 (91%) |
+| Good statements kept supported | 21 of 23 (91%) | 21 of 23 (91%) |
+
+The first run exposed three general gaps, fixed in 0.2.0: single-digit vote tallies such as "5 to 2" were
+ignored by the figure check; "raise", "drop", "before" and "after" were not recognized as opposites and
+the opposite-word test looked only at one sentence; and a dollar amount could be taken from a different
+line item. **These fixes were made after seeing the results, so the whole-set numbers above are not an
+independent test.** The sweep over the two coverage thresholds, tuned on half the set and scored on the
+other half, kept 0.60 and 0.35 as the best pair both times, so the thresholds were not changed.
+
+Misses that remain (all contradicted statements whose words match the source): a changed role ("Two
+residents spoke in favor and five business owners ..."), a figure moved to another item in the same
+sentence ("drainage design was $210,000"), and a changed fact with no opposite word ("awarded the
+contract at that meeting"). A lexical check cannot catch these; they are why the human audit (test 22)
+exists. Five of eight "partially" statements are still called supported, which the audit's four-label
+scale is meant to surface. Any further change to the checker should be judged on new labeled statements,
+not on this set.
+
 ## Validation scripts (run from `backend/`)
 
 | Test | Command | Evidence it produces |
@@ -73,6 +101,7 @@ hallucination measurement.
 | 21 live smoke | `python3 -m validation.llm_smoke` | model id, schema and citation checks, tokens, cost, latency, no key in any output |
 | 22 grounding audit | `python3 -m validation.grounding_audit sample --out audit.csv`, a person fills `human_label`, then `... score audit.csv` | human-judged hallucination rate with 95% interval, false supports, Cohen's kappa, confusion matrix, PASS/FAIL |
 | 23 follow-up quality | `python3 -m validation.followup_eval` | 20 pre-labeled questions: answered, insufficient evidence, refused; p50 and p95 latency |
+| calibration | `python3 -m validation.grounding_calibration` | checker precision, recall and false supports on 65 labeled statements, threshold sweep with holdout |
 | 24 resilience | `python3 -m validation.resilience` | outage, rate limit, timeout, invalid JSON, bad citations, cost cap, breaker, last-good-kept |
 
 Add `--simulate` to 21 to 23 to run against a local fake server (no key, no cost). `resilience` always
