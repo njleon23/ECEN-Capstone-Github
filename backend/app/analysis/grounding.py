@@ -44,10 +44,12 @@ _OPPOSITES = (
     (frozenset({"approved", "approve", "approves", "passed", "adopted", "granted"}),
      frozenset({"denied", "deny", "denies", "rejected", "reject", "declined", "failed",
                 "withdrawn", "tabled"})),
-    (frozenset({"increase", "increased", "increases", "rose", "rise", "higher", "grew",
-                "growth", "more"}),
-     frozenset({"decrease", "decreased", "decreases", "fell", "drop", "dropped", "lower",
-                "reduced", "reduction", "fewer", "less"})),
+    (frozenset({"increase", "increased", "increases", "rose", "rise", "rises", "raise", "raises",
+                "raised", "higher", "grew", "growth", "more"}),
+     frozenset({"decrease", "decreased", "decreases", "fell", "fall", "falls", "drop", "drops",
+                "dropped", "lower", "lowered", "cut", "cuts", "reduced", "reduction", "fewer",
+                "less"})),
+    (frozenset({"before", "prior"}), frozenset({"after", "following"})),
     (frozenset({"favor", "favored", "support", "supported", "supports"}),
      frozenset({"against", "opposed", "oppose", "opposes", "objected"})),
 )
@@ -55,7 +57,7 @@ _OPPOSITES = (
 
 @dataclass(frozen=True)
 class GroundingConfig:
-    version: str = "grounding-0.1.0"
+    version: str = "grounding-0.2.0"
     supported_coverage: float = 0.60
     uncertain_coverage: float = 0.35
     min_content_tokens: int = 3          # shorter statements cannot be judged by coverage
@@ -90,11 +92,35 @@ def _sentences(text: str) -> List[str]:
     return [s.strip() for s in _SENT_END.split(" ".join(text.split())) if s.strip()]
 
 
+_TALLY = re.compile(r"\b(\d{1,3})\s*(?:to|-|\u2013)\s*(\d{1,3})\b")
+
+
+def _tallies(text: str) -> set:
+    return {(a, b) for a, b in _TALLY.findall(text)}
+
+
+def _amount_is_local(claim: str, cited: str, amount: float) -> bool:
+    """A dollar amount must sit in a cited sentence that shares a content word with the
+    claim, so "$210,000" cannot be borrowed from a different line item."""
+    claim_words = {t for t in tokenize(strip_money(claim)) if not t.isdigit()}
+    for sentence in _sentences(cited):
+        if any(abs(amount - c) <= max(1.0, 0.005 * c) for c in extract_dollar_amounts(sentence)):
+            if claim_words & set(tokenize(strip_money(sentence))):
+                return True
+    return False
+
+
 def _figures_ok(claim: str, cited: str) -> bool:
     cited_money = extract_dollar_amounts(cited)
     for amount in extract_dollar_amounts(claim):
         if not any(abs(amount - c) <= max(1.0, 0.005 * c) for c in cited_money):
             return False
+        if not _amount_is_local(claim, cited, amount):
+            return False
+    # Vote counts such as "5 to 2" are single digits, which the generic number check
+    # ignores. They are the figures a council briefing most needs exactly right.
+    if not _tallies(claim) <= _tallies(cited):
+        return False
     plain = {n for n in normalize_numbers(strip_money(claim))
              if not (n.isdigit() and int(n) < 10)}
     return plain <= normalize_numbers(cited)
@@ -122,16 +148,23 @@ def _best_window(claim_tokens: set, cited_sentences: Sequence[str]) -> str:
     return best
 
 
-def _polarity_conflict(claim: str, window: str) -> bool:
+def _polarity_conflict(claim: str, window: str, whole: str = "") -> bool:
     cw = {w.lower() for w in _WORDS.findall(claim)}
     ww = {w.lower() for w in _WORDS.findall(window)}
     if bool(cw & _NEGATORS) != bool(ww & _NEGATORS):
         return True
-    for group_a, group_b in _OPPOSITES:
-        if (cw & group_a and not cw & group_b and ww & group_b and not ww & group_a) or \
-           (cw & group_b and not cw & group_a and ww & group_a and not ww & group_b):
-            return True
-    return False
+
+    def opposed(xw: set) -> bool:
+        for group_a, group_b in _OPPOSITES:
+            if (cw & group_a and not cw & group_b and xw & group_b and not xw & group_a) or \
+               (cw & group_b and not cw & group_a and xw & group_a and not xw & group_b):
+                return True
+        return False
+
+    # The best-matching sentence may not be the one that holds the decisive word (an
+    # "approved" in the last sentence of minutes), so also compare with the whole cited
+    # text, but only when the whole text uses one side of the pair and never the other.
+    return opposed(ww) or (bool(whole) and opposed({w.lower() for w in _WORDS.findall(whole)}))
 
 
 def verify_claim(claim: str, cited_texts: Sequence[str],
@@ -158,7 +191,7 @@ def verify_claim(claim: str, cited_texts: Sequence[str],
     conflict = False
     if cfg.check_polarity:
         window = _best_window(claim_tokens, _sentences(cited))
-        conflict = _polarity_conflict(claim, window)
+        conflict = _polarity_conflict(claim, window, cited)
         if conflict:
             reasons.append("negation or opposite wording differs from the cited sentence")
 
